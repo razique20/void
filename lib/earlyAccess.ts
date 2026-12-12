@@ -1,18 +1,17 @@
 /**
  * Early-access requests are collected by Formspree.
  *
- * Set NEXT_PUBLIC_FORMSPREE_FORM_ID to the form's ID (the part after
- * https://formspree.io/f/). Until it is set, the /early-access page explains
- * that requests are not open yet, and the marketing CTAs keep pointing at
- * the existing sign-up flow instead of "Join the waitlist".
+ * The /early-access form posts here, and the marketing CTAs show
+ * "Join the waitlist" while this is set. Set it to '' to close the waitlist:
+ * the page then explains that requests aren't open, and the CTAs fall back
+ * to the existing sign-up flow.
  */
-export const FORMSPREE_FORM_ID = process.env.NEXT_PUBLIC_FORMSPREE_FORM_ID?.trim() || '';
+export const FORM_ENDPOINT: string = 'https://formspree.io/f/xqpklprd';
 
-export const FORMSPREE_ENDPOINT = FORMSPREE_FORM_ID
-  ? `https://formspree.io/f/${FORMSPREE_FORM_ID}`
-  : '';
+/** Kept for existing imports. */
+export const FORMSPREE_ENDPOINT = FORM_ENDPOINT;
 
-export const WAITLIST_ENABLED = FORMSPREE_ENDPOINT !== '';
+export const WAITLIST_ENABLED = FORM_ENDPOINT !== '';
 
 export const EARLY_ACCESS_PATH = '/early-access';
 
