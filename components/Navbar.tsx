@@ -157,15 +157,14 @@ export default function Navbar() {
     }
   }, [isWorkspace, isCollapsed, mounted, isFirstRender]);
 
-  // Lock scroll when mobile menu is open
+  // Lock scroll only while the mobile menu is open; otherwise leave the
+  // body's overflow alone so other scroll locks (Clerk, Radix) can restore it.
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
+    if (!isOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = previous;
     };
   }, [isOpen]);
 

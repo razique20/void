@@ -48,18 +48,13 @@ export default function UpgradeModal({ isOpen, onClose, featureName, featureDesc
   const description = featureDescription || details?.description || 'This feature requires a higher plan.';
   const plan = requiredPlan || details?.requiredPlan || 'Pro';
 
-  // Lock body scroll when modal is open
+  // Lock body scroll while the modal is open, then restore whatever was there.
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      document.body.style.overflowX = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-      document.body.style.overflowX = '';
-    }
+    if (!isOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = '';
-      document.body.style.overflowX = '';
+      document.body.style.overflow = previous;
     };
   }, [isOpen]);
 

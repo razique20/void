@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useAuth } from '@clerk/nextjs';
 
 // Module-level cache survives SPA navigation (no flicker on page changes)
 let cachedSub: any = null;
@@ -28,8 +29,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [sub, setSub] = useState<any>(null);
   const [config, setConfig] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const { isLoaded: authLoaded, isSignedIn } = useAuth();
 
   useEffect(() => {
+    // Wait until Clerk knows whether the visitor is signed in, so signed-out
+    // visitors don't request /api/subscription (401) and signed-in users
+    // don't briefly see features as locked.
+    if (!authLoaded) return;
+
     // Hydrate from module cache first (survives SPA navigation without fetching)
     if (cachedSub && cachedConfig) {
       setSub(cachedSub);
@@ -60,7 +67,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     } catch (e) {}
 
     revalidate();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoaded, isSignedIn]);
 
   const revalidate = async () => {
     const fetcher = async (url: string) => {
@@ -75,7 +83,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
     try {
       const [subData, configData] = await Promise.all([
-        fetcher('/api/subscription'),
+        isSignedIn ? fetcher('/api/subscription') : Promise.resolve(null),
         fetcher('/api/admin/config'),
       ]);
       if (subData && Object.keys(subData).length > 0) {
@@ -97,6 +105,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   };
 
   const refreshSub = async () => {
+    if (!isSignedIn) return;
     try {
       const res = await fetch('/api/subscription');
       if (!res.ok) {

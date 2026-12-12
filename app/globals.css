@@ -138,18 +138,10 @@
   z-index: 40;
 }
 
-/* Hide vertical scrollbar on workspace pages (dashboard etc.) */
-html.has-sidebars body,
-body.has-sidebars {
-  overflow-y: hidden;
-}
-
-/* Ensure main content area scrolls instead */
-html.has-sidebars .page-content,
-body.has-sidebars .page-content {
-  overflow-y: auto;
-  overflow-x: hidden;
-}
+/* The window is the scroll container on every page, including the workspace.
+   Don't hide body overflow-y here: modals and menus (Clerk, Radix, our own)
+   lock scroll with an inline style and clear it when they close; a CSS
+   overflow-y: hidden underneath would leave the page stuck until a refresh. */
 
 /* Fade out scrollbar for cleaner look when it does appear */
 html.has-sidebars ::-webkit-scrollbar,
@@ -261,7 +253,6 @@ body {
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   font-feature-settings: "cv11", "ss01";
   overflow-x: hidden;
-  overflow-y: hidden; /* Hide body scrollbar; page-content handles scrolling */
 }
 
 @media (min-width: 1024px) {
