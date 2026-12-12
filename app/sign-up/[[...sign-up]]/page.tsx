@@ -63,7 +63,7 @@ export default function Page() {
           </motion.h1>
 
           <motion.p variants={itemVariants} className="text-white/50 text-lg leading-relaxed mb-12 max-w-md font-medium">
-            Start free. No credit card required. Your agent goes live in under 5 minutes across WhatsApp, Telegram, web chat, and email.
+            Start free. No credit card required. Upload your docs and share your agent on your website, WhatsApp or Telegram.
           </motion.p>
 
           {/* Steps — matching landing page "How it works" style */}

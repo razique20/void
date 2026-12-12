@@ -76,7 +76,7 @@ const quickLinks = [
   {
     icon: Terminal,
     title: 'Quickstart Guide',
-    description: 'Get up and running with the VOID API in under 5 minutes.',
+    description: 'Get up and running with the VOID API.',
   },
   {
     icon: Shield,

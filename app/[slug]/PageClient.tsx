@@ -76,7 +76,7 @@ const PAGE_DATA: Record<string, PageContent> = {
     title: "Neural Hub",
     subtitle: "Global Telemetry and Fleet Management",
     badge: "Network Control Console",
-    description: "Scale your workforce dynamically. Track the live telemetry of every active agent, balance LPU allocation, and fine-tune reasoning loops.",
+    description: "Keep an eye on every agent. Track response times and success rates, and refine answers by updating your docs.",
     sections: [
       {
         title: "Real-time Telemetry",
@@ -90,14 +90,14 @@ const PAGE_DATA: Record<string, PageContent> = {
       },
       {
         title: "Omnichannel Routing",
-        description: "Sync your agents to WhatsApp, Telegram, Web Chat, or Email with unified state tracking.",
+        description: "Connect your agents to web chat, WhatsApp or Telegram.",
         icon: Globe
       }
     ]
   },
   uplink: {
     title: "Void Uplink",
-    subtitle: "Direct API Access to the Silent Workforce",
+    subtitle: "Direct API access to your VOID agents",
     badge: "Developer Console v1.0",
     description: "Integrate VOID into your existing backend, execute automated agents via cron schedules, or connect custom webhooks directly to the neural loop.",
     sections: [

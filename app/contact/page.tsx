@@ -54,7 +54,7 @@ export default function ContactPage() {
                 Let&apos;s talk.
               </h1>
               <p className="text-white/50 text-lg md:text-xl leading-relaxed max-w-2xl">
-                Whether you&apos;re deploying your first agent or scaling to thousands of conversations, we&apos;re here to help.
+                Questions about VOID or early access? We&apos;re here to help.
               </p>
             </motion.div>
           </div>
@@ -103,10 +103,10 @@ export default function ContactPage() {
 
             <div className="space-y-6">
               {[
-                { q: 'How quickly can I deploy an agent?', a: 'Most users go live in under 5 minutes. Describe the role, upload your docs, connect a channel, and hit deploy.' },
+                { q: 'How quickly can I deploy an agent?', a: 'Setup is forms and file uploads, no code. Describe your business, upload your docs, then share a chat link or connect a channel.' },
                 { q: 'Do I need engineering resources?', a: 'No. VOID is designed for operators, not engineers. If you can describe what your agent should do in plain English, you can deploy one.' },
                 { q: 'What channels are supported?', a: 'WhatsApp, Telegram, web chat, and email. All manageable from a single dashboard with one shared knowledge base.' },
-                { q: 'Is my data safe?', a: 'Yes. Your documents and conversations never train our models. Every account gets its own isolated environment. We\'re SOC 2 Type 2 certified.' },
+                { q: 'Is my data safe?', a: 'Your documents are only used to answer your customers. See our privacy policy for how we store and process data.' },
               ].map((faq, i) => (
                 <motion.div
                   key={faq.q}

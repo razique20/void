@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { WAITLIST_ENABLED, EARLY_ACCESS_PATH } from '@/lib/earlyAccess';
 import Logo from './Logo';
 import { ArrowUpRight } from 'lucide-react';
 import { Show, SignInButton } from '@clerk/nextjs';
@@ -89,19 +90,17 @@ export default function Footer() {
               <Logo className="text-lg" />
             </div>
             <p className="text-white/40 text-sm leading-relaxed max-w-sm mb-8">
-              Deploy autonomous AI agents that handle support, sales, and operations 24/7. No engineers. No headcount. Just results.
+              An AI support agent that answers customer questions from your business docs. No code required.
             </p>
-            <div className="flex items-center gap-3 max-w-sm">
-              <input
-                type="email"
-                placeholder="Enter your email"
-                className="flex-1 bg-white/5 border border-white/10 rounded-none px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-emerald-500/50 transition-colors"
-              />
-              <button className="bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-3 text-sm font-bold transition-colors shrink-0">
-                Subscribe
-              </button>
-            </div>
-            <p className="text-white/20 text-[10px] mt-3">No spam. Unsubscribe anytime.</p>
+            {/* The old newsletter box here had no handler and recorded nothing. */}
+            {WAITLIST_ENABLED && (
+              <Link
+                href={EARLY_ACCESS_PATH}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 px-5 py-3 text-sm font-semibold transition-colors"
+              >
+                Join the waitlist
+              </Link>
+            )}
           </div>
 
           {/* Link columns */}

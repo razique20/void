@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Menu, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Logo from './Logo';
+import { WAITLIST_ENABLED, EARLY_ACCESS_PATH } from '@/lib/earlyAccess';
 
 const LINKS = [
   { label: 'How it works', href: '/#how-it-works' },
@@ -30,7 +31,11 @@ export default function PublicNav() {
   const [hovered, setHovered] = useState<string | null>(null);
 
   const isAuthPage = pathname.startsWith('/sign-in') || pathname.startsWith('/sign-up');
-  const solid = scrolled || open;
+  // Pages whose hero is light need dark nav text from the first paint.
+  const lightHero = pathname === '/' || pathname === EARLY_ACCESS_PATH;
+  const solid = scrolled || open || lightHero;
+  const ctaHref = WAITLIST_ENABLED ? EARLY_ACCESS_PATH : '/sign-up';
+  const ctaLabel = WAITLIST_ENABLED ? 'Join the waitlist' : 'Get started';
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -48,9 +53,11 @@ export default function PublicNav() {
 
   // Lock page scroll while the mobile menu is open.
   useEffect(() => {
-    document.body.style.overflow = open ? 'hidden' : '';
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = previous;
     };
   }, [open]);
 
@@ -129,7 +136,7 @@ export default function PublicNav() {
                 >
                   Sign in
                 </Link>
-                <CtaLink href="/sign-up" solid={solid}>Get started</CtaLink>
+                <CtaLink href={ctaHref} solid={solid}>{ctaLabel}</CtaLink>
               </Show>
               <Show when="signed-in">
                 <CtaLink href="/dashboard" solid={solid}>Open console</CtaLink>
@@ -182,8 +189,8 @@ export default function PublicNav() {
                 <Link href="/sign-in" className="flex h-10 items-center justify-center rounded-lg border border-zinc-200 text-sm font-medium text-zinc-900">
                   Sign in
                 </Link>
-                <Link href="/sign-up" className="flex h-10 items-center justify-center rounded-lg bg-zinc-900 text-sm font-medium text-white">
-                  Get started
+                <Link href={ctaHref} className="flex h-10 items-center justify-center rounded-lg bg-zinc-900 text-sm font-medium text-white">
+                  {ctaLabel}
                 </Link>
               </div>
             </Show>

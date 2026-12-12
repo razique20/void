@@ -6,7 +6,7 @@ import PolicyLayout from '@/components/PolicyLayout';
 const sections = [
   {
     title: '1. Introduction',
-    content: `VOID ("we," "our," or "us") provides an AI-powered workforce platform that enables businesses to deploy autonomous AI agents for customer support and sales. This Privacy Policy explains how we collect, use, disclose, and protect your information when you use our platform and services.`
+    content: `VOID ("we," "our," or "us") provides an AI customer-support platform that lets businesses deploy AI agents that answer customer questions from their own documents. This Privacy Policy explains how we collect, use, disclose, and protect your information when you use our platform and services.`
   },
   {
     title: '2. Information We Collect',
@@ -146,7 +146,7 @@ export default function PrivacyPage() {
       icon={<Shield className="w-5 h-5" />}
       title="Privacy Policy"
       effectiveDate="August 27, 2026"
-      description="VOID provides an AI-powered workforce platform. This Privacy Policy explains how we collect, use, disclose, and protect your information."
+      description="VOID provides an AI customer-support platform. This Privacy Policy explains how we collect, use, disclose, and protect your information."
       sections={sections}
       version="Privacy Policy v1.0"
       accentColor="emerald"

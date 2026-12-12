@@ -19,7 +19,7 @@ const OPEN_ROLES = [
     team: 'Engineering',
     location: 'Remote',
     type: 'Full-time',
-    description: 'Build the core platform that powers thousands of AI agents. Work with Next.js, MongoDB, and real-time WebSocket systems.',
+    description: 'Build the core platform that powers VOID’s AI agents. Work with Next.js, MongoDB, and real-time WebSocket systems.',
   },
   {
     title: 'AI/ML Engineer',
@@ -72,7 +72,7 @@ export default function CareersPage() {
                 <span className="bg-gradient-to-r from-emerald-400 via-emerald-300 to-cyan-400 bg-clip-text text-transparent">of work.</span>
               </h1>
               <p className="text-white/50 text-lg md:text-xl leading-relaxed max-w-2xl">
-                We&apos;re a small, focused team building an AI workforce platform used by businesses worldwide. We ship fast, care deeply about craft, and believe AI should work for everyone.
+                We&apos;re a small, focused team building an AI support agent that answers from a business&apos;s own docs. We ship fast, care deeply about craft, and believe AI should work for everyone.
               </p>
             </motion.div>
           </div>

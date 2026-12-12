@@ -65,7 +65,7 @@ export default function Page() {
           </motion.h1>
 
           <motion.p variants={itemVariants} className="text-white/50 text-lg leading-relaxed mb-12 max-w-md font-medium">
-            Your AI workforce is waiting. Sign in to manage agents, review conversations, and monitor your dashboard.
+            Welcome back. Sign in to manage your agents, update their docs, and review conversations.
           </motion.p>
 
           {/* Feature pills */}

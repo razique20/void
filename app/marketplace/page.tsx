@@ -139,7 +139,7 @@ export default function MarketplacePage() {
                     <div className="w-12 h-12 bg-apple-blue/10 border border-apple-blue/20 rounded-xl flex items-center justify-center mb-6 group-hover:scale-105 transition-transform duration-500">
                       <Zap className="w-6 h-6 text-apple-blue" />
                     </div>
-                    <p className="text-[9px] font-bold text-apple-blue uppercase tracking-[0.2em] mb-2">Enterprise Workforce</p>
+                    <p className="text-[9px] font-bold text-apple-blue uppercase tracking-[0.2em] mb-2">Agent Templates</p>
                     <h3 className="text-2xl lg:text-3xl font-bold leading-tight mb-4 max-w-md text-foreground tracking-tight">Action Agent<br />Workflows.</h3>
                     <p className="text-silver text-xs leading-relaxed max-w-lg font-medium">
                       Transform agents into autonomous workers that can execute refunds, book meetings, and update your CRM directly from live conversations.

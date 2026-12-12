@@ -80,7 +80,7 @@ const PLANS = [
       '25,000 messages / month',
       'All channels + custom integrations',
       'Full marketplace access',
-      'SOC 2 compliance',
+      'Priority support',
       'Dedicated account manager',
       'Custom SLA',
       'API access',

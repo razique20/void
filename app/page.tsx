@@ -1,23 +1,29 @@
 'use client';
 
 import Footer from '@/components/Footer';
+import Logo from '@/components/Logo';
 import Link from 'next/link';
-import { ArrowRight, Play, MessageSquare, PlugZap, Rocket, Headphones, TrendingUp, Workflow, Check, Globe, Zap, Lock, BarChart3, Settings, Shield, ChevronRight, ArrowUpRight, Newspaper, Calendar } from 'lucide-react';
-import { motion, Variants, useScroll, useTransform, useInView } from 'framer-motion';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { ArrowUpRight, ChevronRight, FileText, Globe, Send, MousePointerClick, History, Languages, Bot, User, MessageCircle } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion, type Variants } from 'framer-motion';
 import { Show, SignInButton } from '@clerk/nextjs';
-import { useEffect, useRef, useState } from 'react';
+import { WAITLIST_ENABLED, EARLY_ACCESS_PATH, SETUP_HELP_EMAIL } from '@/lib/earlyAccess';
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://void.ai';
 
+const TAGLINE = 'An AI support agent that answers from your business docs.';
+
+/* ------------------------------------------------------------------ */
+/* Structured data                                                     */
+/* ------------------------------------------------------------------ */
 const organizationJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
   name: 'VOID',
   url: SITE_URL,
   logo: `${SITE_URL}/icon.svg`,
-  description: 'Deploy autonomous AI agents that handle support, sales, and customer workflows 24/7.',
+  description: TAGLINE,
   sameAs: [],
-  contactPoint: { '@type': 'ContactPoint', contactType: 'sales', availableLanguage: 'English' },
 };
 
 const websiteJsonLd = {
@@ -25,7 +31,7 @@ const websiteJsonLd = {
   '@type': 'WebSite',
   name: 'VOID',
   url: SITE_URL,
-  description: 'Hire an AI workforce that never sleeps. Deploy autonomous agents that handle support, sales, and workflows 24/7.',
+  description: TAGLINE,
 };
 
 const softwareApplicationJsonLd = {
@@ -35,86 +41,345 @@ const softwareApplicationJsonLd = {
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Web',
   url: SITE_URL,
-  description: 'Deploy autonomous AI agents that handle support, sales, and customer workflows 24/7. Scale your team with intelligent agents.',
+  description: `${TAGLINE} Built for small businesses without an engineering team.`,
   offers: { '@type': 'AggregateOffer', lowPrice: '0', highPrice: '299', priceCurrency: 'USD', offerCount: '4' },
-  featureList: ['AI Agent Deployment', 'Knowledge Base Training', 'WhatsApp, Telegram, Web Chat & Email', 'Lead Capture & Webhook Sync', 'Custom Webhook Actions', 'Multi-channel Agency Control'],
+  featureList: ['Answers from your uploaded documents', 'Website chat (share link or embed)', 'WhatsApp and Telegram', 'No-code setup'],
 };
 
 const faqJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
   mainEntity: [
-    { '@type': 'Question', name: 'What is VOID?', acceptedAnswer: { '@type': 'Answer', text: 'VOID is an AI workforce platform that lets you deploy autonomous agents to handle customer support, sales, and business workflows 24/7.' } },
-    { '@type': 'Question', name: 'How much does VOID cost?', acceptedAnswer: { '@type': 'Answer', text: 'VOID offers a free tier with 50 messages/month, Starter at $29/mo, Pro at $99/mo, and Enterprise at $299/mo. All plans include WhatsApp, Telegram, and web chat.' } },
-    { '@type': 'Question', name: 'What channels does VOID support?', acceptedAnswer: { '@type': 'Answer', text: 'VOID supports WhatsApp, Telegram, web chat, and email — all manageable from a single dashboard.' } },
-    { '@type': 'Question', name: 'Can I train my AI agent with my own data?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. You can upload documents (PDF, DOCX, CSV, TXT), paste text snippets, or crawl web pages to build a custom knowledge base for each agent.' } },
+    { '@type': 'Question', name: 'What is VOID?', acceptedAnswer: { '@type': 'Answer', text: 'VOID is an AI support agent that answers customer questions from your business docs, such as your FAQs, policies and product information.' } },
+    { '@type': 'Question', name: 'How much does VOID cost?', acceptedAnswer: { '@type': 'Answer', text: 'VOID has a free tier with 50 messages/month, Starter at $29/mo, Pro at $99/mo, and Enterprise at $299/mo. See the pricing page for what each plan includes.' } },
+    { '@type': 'Question', name: 'Where can customers talk to my VOID agent?', acceptedAnswer: { '@type': 'Answer', text: 'On your website (through a share link or an embed code), and on WhatsApp and Telegram once you connect them. Channel availability depends on your plan.' } },
+    { '@type': 'Question', name: 'How do I teach the agent about my business?', acceptedAnswer: { '@type': 'Answer', text: 'Upload your documents (PDF, DOCX, CSV or TXT). The agent uses them to answer customer questions.' } },
   ],
 };
 
-/* ------------------------------------------ */
-/* Animation Variants                         */
-/* ------------------------------------------ */
+/* ------------------------------------------------------------------ */
+/* Demo — real output, captured 2026-12-11                             */
+/* ------------------------------------------------------------------ */
+// Produced by running VOID's public chat endpoint (/api/public/chat) against an
+// agent trained only on a sample store policy. The answer below is the model's
+// response verbatim. Re-run and replace it if the prompt or model changes.
+const DEMO_QUESTION = 'Can I change my shipping address after ordering?';
+const DEMO_POLICY_EXCERPT =
+  'You can change the shipping address on an order as long as it has not shipped yet. Address changes are possible within 12 hours of placing the order. To request a change, email support@samplestore.example with your order number and the new address, or reply to your order confirmation email.';
+const DEMO_ANSWER =
+  'Sure thing! You can update your shipping address **as long as the order hasn’t shipped yet**—and you have to do it within 12 hours of placing the order.\n\n**How to change it:**\n1. **Email us** at support@samplestore.example with your order number and the new address, **or**  \n2. **Reply** directly to the order confirmation email you received.\n\nIf the package has already shipped, we can’t change the address on our end. In that case, you can ask the carrier to redirect the package using the tracking link we’ll send you. Let us know if you need help with anything else!';
+
+/** Renders the small subset of markdown the model used: paragraphs, **bold**, and "1." lists. */
+function renderAnswer(text: string): ReactNode {
+  const inline = (s: string) =>
+    s.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+      part.startsWith('**') && part.endsWith('**') ? <strong key={i} className="font-semibold text-white">{part.slice(2, -2)}</strong> : <Fragment key={i}>{part}</Fragment>
+    );
+  return text.split(/\n\n/).map((block, i) => {
+    const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+    const listItems = lines.filter((l) => /^\d+\.\s/.test(l));
+    if (listItems.length > 0) {
+      const heading = lines.filter((l) => !/^\d+\.\s/.test(l));
+      return (
+        <div key={i}>
+          {heading.map((h, j) => <p key={j}>{inline(h)}</p>)}
+          <ol className="list-decimal pl-5 mt-1 space-y-1">
+            {listItems.map((l, j) => <li key={j}>{inline(l.replace(/^\d+\.\s/, ''))}</li>)}
+          </ol>
+        </div>
+      );
+    }
+    return <p key={i}>{inline(lines.join(' '))}</p>;
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Content (only what the product does today)                          */
+/* ------------------------------------------------------------------ */
+const STEPS = [
+  {
+    tab: 'Describe',
+    title: 'Describe your business',
+    desc: 'Name your agent and tell it what it helps with, in plain English, through a form.',
+    points: ['Start from a template or from scratch', 'Pick its tone and reply language', 'No developer needed'],
+  },
+  {
+    tab: 'Upload',
+    title: 'Upload your docs',
+    desc: 'Add the documents you already have. That’s what the agent answers from.',
+    points: ['FAQs, shipping and return policies, product info', 'PDF, Word, CSV or plain-text files', 'Update them whenever your policies change'],
+  },
+  {
+    tab: 'Share',
+    title: 'Put it where customers are',
+    desc: 'Give customers a way to reach your agent.',
+    points: ['Share a chat link, or paste the embed code into your site', 'Connect a Telegram bot', 'Connect WhatsApp Business (needs a Meta Business account)'],
+  },
+];
+
+const FEATURES = [
+  { icon: FileText, title: 'Answers from your docs' },
+  { icon: Globe, title: 'Chat on your website' },
+  { icon: Send, title: 'WhatsApp & Telegram' },
+  { icon: MousePointerClick, title: 'No code to write' },
+  { icon: History, title: 'Every conversation saved' },
+  { icon: Languages, title: 'Your language & tone' },
+];
+
+const MARQUEE = ['Website chat', 'WhatsApp', 'Telegram', 'PDF', 'Word', 'CSV', 'Plain text', 'Share link', 'Embed code'];
+
+/* ------------------------------------------------------------------ */
+/* Motion                                                              */
+/* ------------------------------------------------------------------ */
 const ease: [number, number, number, number] = [0.22, 1, 0.36, 1];
-
-const containerVariants: Variants = {
-  hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { staggerChildren: 0.08, delayChildren: 0.1 } },
-};
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease } },
-};
-
-const fadeInUp: Variants = {
-  hidden: { opacity: 0, y: 50 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.8, ease } },
-};
-
-const slideInLeft: Variants = {
-  hidden: { opacity: 0, x: -60 },
-  visible: { opacity: 1, x: 0, transition: { duration: 0.8, ease } },
-};
-
-const slideInRight: Variants = {
-  hidden: { opacity: 0, x: 60 },
-  visible: { opacity: 1, x: 0, transition: { duration: 0.8, ease } },
-};
-
 const viewport = { once: true, margin: '-80px' } as const;
+const reveal: Variants = {
+  hidden: { opacity: 0, y: 28 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease } },
+};
 
-/* ------------------------------------------ */
-/* Scroll Progress Indicator                  */
-/* ------------------------------------------ */
-function ScrollProgress() {
-  const { scrollYProgress } = useScroll();
-  const scaleX = useTransform(scrollYProgress, [0, 1], [0, 1]);
+/* ------------------------------------------------------------------ */
+/* Small building blocks                                               */
+/* ------------------------------------------------------------------ */
 
+/** Thick highlighter underline behind a phrase; wraps cleanly across lines. */
+function Mark({ children, tone = 'emerald' }: { children: ReactNode; tone?: 'emerald' | 'dark' }) {
+  const color = tone === 'emerald' ? 'rgb(52 211 153 / 0.9)' : 'rgb(16 185 129 / 0.55)';
   return (
-    <motion.div
-      style={{ scaleX }}
-      className="fixed top-0 left-0 right-0 h-[2px] bg-emerald-500 origin-left z-[100]"
-    />
+    <span
+      className="[box-decoration-break:clone] [-webkit-box-decoration-break:clone]"
+      style={{ backgroundImage: `linear-gradient(transparent 76%, ${color} 76%, ${color} 94%, transparent 94%)` }}
+    >
+      {children}
+    </span>
   );
 }
 
+function Eyebrow({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <p className={`text-sm font-medium mb-4 ${className}`}>{children}</p>;
+}
+
+function ArrowBox() {
+  return (
+    <span className="inline-flex items-center justify-center w-5 h-5 border border-current rounded-[4px] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+      <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2.25} />
+    </span>
+  );
+}
+
+const btnDark = 'group inline-flex items-center gap-3 rounded-lg bg-zinc-950 text-white px-5 py-3 text-sm font-semibold hover:bg-zinc-800 transition-colors active:scale-[0.98]';
+const btnLight = 'group inline-flex items-center gap-3 rounded-lg bg-white text-zinc-950 px-5 py-3 text-sm font-semibold hover:bg-zinc-100 transition-colors active:scale-[0.98]';
+const btnEmerald = 'group inline-flex items-center gap-3 rounded-lg bg-emerald-400 text-zinc-950 px-5 py-3 text-sm font-semibold hover:bg-emerald-300 transition-colors active:scale-[0.98]';
+
+function EarlyAccessBadge({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
+  return (
+    <span
+      className={
+        tone === 'light'
+          ? 'inline-flex items-center gap-2 rounded-full border border-emerald-600/25 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800'
+          : 'inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300'
+      }
+    >
+      <span className={`w-1.5 h-1.5 rounded-full ${tone === 'light' ? 'bg-emerald-600' : 'bg-emerald-400'}`} />
+      Early access
+    </span>
+  );
+}
+
+/**
+ * Main call to action. Signed-in users go to onboarding. Signed-out visitors
+ * see "Join the waitlist" only when the Formspree form is configured;
+ * otherwise the existing sign-up flow is kept so the CTA always works.
+ */
+function PrimaryCta({ className, fallbackLabel, signedInLabel = 'Set up your agent', signedInHref = '/onboarding' }: { className: string; fallbackLabel: string; signedInLabel?: string; signedInHref?: string }) {
+  return (
+    <>
+      <Show when="signed-in">
+        <Link href={signedInHref} className={className}>
+          {signedInLabel} <ArrowBox />
+        </Link>
+      </Show>
+      <Show when="signed-out">
+        {WAITLIST_ENABLED ? (
+          <Link href={EARLY_ACCESS_PATH} className={className}>
+            Join the waitlist <ArrowBox />
+          </Link>
+        ) : (
+          <SignInButton mode="modal" fallbackRedirectUrl="/onboarding" signUpFallbackRedirectUrl="/onboarding">
+            <button className={`${className} cursor-pointer`}>
+              {fallbackLabel} <ArrowBox />
+            </button>
+          </SignInButton>
+        )}
+      </Show>
+    </>
+  );
+}
+
+const HERO_DOCS = [
+  { name: 'faq.pdf', rotate: -5, x: 0, y: 0 },
+  { name: 'shipping-policy.docx', rotate: 2, x: 18, y: 54 },
+  { name: 'returns.txt', rotate: -2, x: 6, y: 108 },
+];
+
+/**
+ * Hero illustration of what VOID does: business docs flow into VOID, which
+ * answers a customer in a chat widget. The chat text is the first sentence
+ * of the real demo answer below (sample data).
+ */
+function HeroVisual() {
+  const reduce = useReducedMotion();
+  const float = (delay: number) =>
+    reduce ? undefined : { y: [0, -6, 0], transition: { duration: 5, delay, repeat: Infinity, ease: 'easeInOut' as const } };
+  const firstSentence = 'You can update your shipping address as long as the order hasn’t shipped yet—and you have to do it within 12 hours of placing the order.';
+
+  return (
+    <div aria-hidden className="relative w-full aspect-square max-w-[540px] mx-auto select-none">
+      {/* Soft brand glow + dot grid */}
+      <div className="absolute inset-[8%] rounded-full blur-3xl opacity-60" style={{ background: 'radial-gradient(circle, #6ee7b7 0%, #10b98155 45%, transparent 70%)' }} />
+      <div className="absolute inset-0 opacity-[0.35] [mask-image:radial-gradient(circle,black_45%,transparent_72%)]" style={{ backgroundImage: 'radial-gradient(#a1a1aa 1px, transparent 1px)', backgroundSize: '18px 18px' }} />
+
+      {/* Connectors: docs → VOID → chat */}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
+        <motion.path
+          d="M 44 22 C 58 22, 62 30, 73 33"
+          fill="none" stroke="#10b981" strokeWidth="0.5" strokeDasharray="1.6 1.6" vectorEffect="non-scaling-stroke"
+          style={{ strokeWidth: 2 }}
+          animate={reduce ? undefined : { strokeDashoffset: [0, -12] }}
+          transition={{ duration: 1.6, repeat: Infinity, ease: 'linear' }}
+        />
+        <motion.path
+          d="M 78 46 C 78 52, 74 54, 70 56"
+          fill="none" stroke="#10b981" strokeWidth="0.5" strokeDasharray="1.6 1.6" vectorEffect="non-scaling-stroke"
+          style={{ strokeWidth: 2 }}
+          animate={reduce ? undefined : { strokeDashoffset: [0, -12] }}
+          transition={{ duration: 1.6, repeat: Infinity, ease: 'linear' }}
+        />
+      </svg>
+
+      {/* Document stack */}
+      <div className="absolute left-[2%] top-[4%] w-[46%]">
+        {HERO_DOCS.map((d, i) => (
+          <motion.div
+            key={d.name}
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.6, delay: 0.2 + i * 0.12, ease }}
+            className="absolute w-full"
+            style={{ left: d.x, top: d.y }}
+          >
+            <motion.div
+              animate={float(i * 0.6)}
+              style={{ rotate: d.rotate }}
+              className="rounded-xl border border-zinc-200 bg-white shadow-[0_10px_30px_-12px_rgba(0,0,0,0.25)] p-3"
+            >
+              <div className="flex items-center gap-2 mb-2">
+                <span className="w-6 h-6 rounded-md bg-emerald-50 flex items-center justify-center">
+                  <FileText className="w-3.5 h-3.5 text-emerald-600" />
+                </span>
+                <span className="text-[11px] font-semibold text-zinc-800 truncate">{d.name}</span>
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-1.5 rounded-full bg-zinc-100 w-full" />
+                <div className="h-1.5 rounded-full bg-zinc-100 w-4/5" />
+              </div>
+            </motion.div>
+          </motion.div>
+        ))}
+      </div>
+
+      {/* VOID node */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.8 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.6, delay: 0.5, ease }}
+        className="absolute right-[12%] top-[22%]"
+      >
+        <div className="relative">
+          {!reduce && (
+            <motion.span
+              className="absolute inset-0 rounded-2xl ring-2 ring-emerald-400"
+              animate={{ scale: [1, 1.35], opacity: [0.7, 0] }}
+              transition={{ duration: 2, repeat: Infinity, ease: 'easeOut' }}
+            />
+          )}
+          <div className="relative w-16 h-16 rounded-2xl bg-zinc-950 shadow-xl flex items-center justify-center">
+            <Logo iconOnly compact />
+          </div>
+          <span className="absolute left-1/2 -translate-x-1/2 top-full mt-2 whitespace-nowrap text-[10px] font-semibold text-zinc-500">reads your docs</span>
+        </div>
+      </motion.div>
+
+      {/* Chat widget */}
+      <motion.div
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.7, delay: 0.7, ease }}
+        className="absolute left-[8%] right-[2%] bottom-[3%]"
+      >
+        <motion.div animate={float(1.2)} className="rounded-2xl border border-zinc-200 bg-white shadow-[0_24px_60px_-20px_rgba(0,0,0,0.3)] overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-2.5 border-b border-zinc-100">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span className="text-xs font-semibold text-zinc-900">Sample Store · Support</span>
+            </div>
+            <span className="text-[10px] font-medium text-zinc-400">Sample data</span>
+          </div>
+          <div className="p-4 space-y-3">
+            <div className="flex justify-end">
+              <p className="rounded-2xl rounded-tr-sm bg-zinc-900 text-white text-xs font-medium px-3 py-2 max-w-[80%]">{DEMO_QUESTION}</p>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="w-6 h-6 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
+                <Bot className="w-3.5 h-3.5 text-emerald-600" />
+              </span>
+              <p className="rounded-2xl rounded-tl-sm bg-emerald-50 text-emerald-950 text-xs leading-relaxed px-3 py-2 max-w-[85%]">{firstSentence}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 px-4 pb-3">
+            {[{ icon: Globe, label: 'Website' }, { icon: MessageCircle, label: 'WhatsApp' }, { icon: Send, label: 'Telegram' }].map((c) => (
+              <span key={c.label} className="inline-flex items-center gap-1 rounded-full border border-zinc-200 px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+                <c.icon className="w-3 h-3 text-emerald-600" /> {c.label}
+              </span>
+            ))}
+          </div>
+        </motion.div>
+      </motion.div>
+    </div>
+  );
+}
+
+function Marquee() {
+  const reduce = useReducedMotion();
+  const row = (
+    <div className="flex items-center shrink-0">
+      {MARQUEE.map((t) => (
+        <span key={t} className="flex items-center text-2xl md:text-4xl font-semibold tracking-tight text-zinc-900 whitespace-nowrap">
+          {t}
+          <span className="mx-5 md:mx-7 text-emerald-500 text-base md:text-xl">✦</span>
+        </span>
+      ))}
+    </div>
+  );
+  return (
+    <div className="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]">
+      <motion.div
+        className="flex w-max"
+        animate={reduce ? undefined : { x: ['0%', '-50%'] }}
+        transition={{ duration: 30, repeat: Infinity, ease: 'linear' }}
+      >
+        {row}
+        {row}
+      </motion.div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
 export default function LandingPage() {
-  const heroRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress: heroScroll } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
-  const heroY = useTransform(heroScroll, [0, 1], [0, 200]);
-  const heroOpacity = useTransform(heroScroll, [0, 0.6], [1, 0]);
-  const heroScale = useTransform(heroScroll, [0, 0.5], [1, 0.96]);
-  const heroTextY = useTransform(heroScroll, [0, 1], [0, 120]);
-  const heroTextOpacity = useTransform(heroScroll, [0, 0.4], [1, 0]);
-
-  const quoteRef = useRef<HTMLElement>(null);
-  const { scrollYProgress: quoteScroll } = useScroll({ target: quoteRef, offset: ['start end', 'end start'] });
-  const quoteScale = useTransform(quoteScroll, [0, 0.5], [0.95, 1]);
-  const quoteOpacity = useTransform(quoteScroll, [0, 0.3], [0, 1]);
-
-  const [newsIndex, setNewsIndex] = useState(0);
-  const [newsItems, setNewsItems] = useState<any[]>([]);
-  const [newsLoading, setNewsLoading] = useState(true);
+  const [step, setStep] = useState(0);
 
   useEffect(() => {
     const scripts = [
@@ -123,802 +388,282 @@ export default function LandingPage() {
       { id: 'ld-software', data: softwareApplicationJsonLd },
       { id: 'ld-faq', data: faqJsonLd },
     ];
-
     scripts.forEach(({ id, data }) => {
-      const existing = document.getElementById(id);
-      if (existing) return;
+      if (document.getElementById(id)) return;
       const script = document.createElement('script');
       script.id = id;
       script.type = 'application/ld+json';
       script.textContent = JSON.stringify(data);
       document.head.appendChild(script);
     });
-
-    return () => { scripts.forEach(({ id }) => { const el = document.getElementById(id); if (el) el.remove(); }); };
+    return () => { scripts.forEach(({ id }) => document.getElementById(id)?.remove()); };
   }, []);
 
-  // Fetch blogs from API
-  const [blogItems, setBlogItems] = useState<any[]>([]);
-  const [blogLoading, setBlogLoading] = useState(true);
-
-  useEffect(() => {
-    fetch('/api/blog?public=true')
-      .then(res => res.json())
-      .then(data => { if (Array.isArray(data)) setBlogItems(data); })
-      .catch(() => {})
-      .finally(() => setBlogLoading(false));
-  }, []);
-
-  // Fetch news from API
-  useEffect(() => {
-    fetch('/api/news?public=true')
-      .then(res => res.json())
-      .then(data => { if (Array.isArray(data)) setNewsItems(data); })
-      .catch(() => {})
-      .finally(() => setNewsLoading(false));
-  }, []);
-
-  // Fallback static news if API returns empty
-  const fallbackNews = [
-    { date: 'August 25, 2026', title: 'VOID launches the Agent Marketplace with 50+ pre-built templates for support, sales, and operations', category: 'feature' },
-    { date: 'August 18, 2026', title: 'VOID expands WhatsApp Business API integration with end-to-end encryption', category: 'release' },
-    { date: 'July 28, 2026', title: 'New feature: Custom webhook actions for multi-step workflow automation', category: 'feature' },
-    { date: 'July 15, 2026', title: 'VOID introduces real-time conversation analytics dashboard for all plans', category: 'release' },
-    { date: 'July 7, 2026', title: 'VOID achieves SOC 2 Type 2 certification for enterprise data isolation', category: 'announcement' },
-  ];
-
-  const displayNews = newsItems.length > 0 ? newsItems : fallbackNews;
-
-  // Fallback static blogs if API returns empty
-  const fallbackBlogs = [
-    { tag: 'Perspective', title: 'Why every business needs an AI workforce — not just an AI tool', desc: 'Most companies use AI as a feature. VOID lets you deploy it as a full-time worker that handles your support, sales, and operations around the clock.', color: 'bg-emerald-600', image: 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=600&h=400&fit=crop', category: 'perspective' },
-    { tag: 'Case Study', title: 'How one e-commerce brand eliminated 80% of support tickets with VOID', desc: 'Order tracking, returns, and FAQs — all handled autonomously across WhatsApp and web chat. The support team now focuses only on complex cases.', color: 'bg-emerald-700', image: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=600&h=400&fit=crop', category: 'case-study' },
-    { tag: 'Perspective', title: 'Knowledge base training: Teaching your AI agent your business in minutes', desc: 'Upload documents, paste text, or crawl your website. VOID builds a private knowledge base that makes your agent an expert on your products.', color: 'bg-emerald-800', image: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&h=400&fit=crop', category: 'perspective' },
-    { tag: 'Tutorial', title: 'From zero to live agent: Deploying your first VOID agent in 5 minutes', desc: 'Step-by-step guide to describing your agent role, connecting WhatsApp or Telegram, and going live — no engineering required.', color: 'bg-emerald-600', image: 'https://images.unsplash.com/photo-1504639725590-34d0984388bd?w=600&h=400&fit=crop', category: 'tutorial' },
-    { tag: 'Perspective', title: 'Omnichannel support: Why your customers expect answers everywhere at once', desc: 'WhatsApp, Telegram, web chat, email — your customers message you on all of them. VOID unifies them into one intelligent agent.', color: 'bg-emerald-700', image: 'https://images.unsplash.com/photo-1516321497487-e288fb19713f?w=600&h=400&fit=crop', category: 'perspective' },
-    { tag: 'Research', title: 'The cost of slow support: How response time impacts revenue and retention', desc: 'Every minute a customer waits, churn risk increases. We analyzed thousands of support interactions to find the threshold that matters.', color: 'bg-emerald-800', image: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=600&h=400&fit=crop', category: 'research' },
-  ];
-
-  const displayBlogs = blogItems.length > 0 ? blogItems : fallbackBlogs;
-
-  const USE_CASES = [
-    { icon: Headphones, tag: 'Support', title: 'Resolve tickets in seconds', desc: 'Order status, refunds, FAQs, and troubleshooting — handled instantly across WhatsApp, Telegram, web chat and email.', metric: '< 1s' },
-    { icon: TrendingUp, tag: 'Sales', title: 'Never miss a lead again', desc: 'Qualify inbound leads, follow up automatically, and book demos — your pipeline moves 24/7 without headcount.', metric: '24/7' },
-    { icon: Workflow, tag: 'Operations', title: 'Automate the busywork', desc: 'Sync your CRM, dispatch webhooks, and run multi-step workflows. No human in the loop, no delays.', metric: '5 min' },
-  ];
-
-  const STEPS = [
-    { icon: MessageSquare, step: '01', title: 'Describe the role', desc: 'Tell VOID what your agent should do — in plain English. "Handle order status queries on WhatsApp" is all it takes.' },
-    { icon: PlugZap, step: '02', title: 'Train & connect', desc: 'Upload your docs, paste your FAQ, or crawl your website. Then connect WhatsApp, Telegram, web chat or email.' },
-    { icon: Rocket, step: '03', title: 'Go live', desc: 'Your agent starts handling conversations immediately. Monitor everything from the real-time dashboard.' },
-  ];
-
-  const TESTIMONIAL = {
-    quote: 'We went from 4-hour response times to instant replies across WhatsApp and web chat. VOID handles 80% of our support volume now — our team only touches the complex cases.',
-    author: 'Sarah Chen',
-    role: 'Head of Support, TechCorp',
-  };
-
-  const FEATURES = [
-    { icon: Zap, title: 'Deploy in Minutes', desc: 'No engineers needed. Describe what your agent should do, and it goes live in under 5 minutes.' },
-    { icon: Globe, title: 'Omnichannel', desc: 'WhatsApp, Telegram, web chat, and email — one agent handles all of them from a single knowledge base.' },
-    { icon: Shield, title: 'Privacy First', desc: 'Your documents and conversations never train our models. Every account gets its own isolated environment.' },
-    { icon: Lock, title: 'Enterprise Security', desc: 'Data encrypted at rest and in transit. SOC 2 certified infrastructure. Your data stays yours.' },
-    { icon: BarChart3, title: 'Real-time Dashboard', desc: 'See every conversation, track resolution rates, and measure response times — all in real time.' },
-    { icon: Settings, title: 'Custom Webhooks', desc: 'Connect your CRM, helpdesk, or any API. VOID triggers webhooks when your agent completes actions.' },
-  ];
-
-  const AWARDS = [
-    { title: 'Built for Scale', source: 'Enterprise-Ready from Day One', desc: 'Multi-tenant architecture with account-level data isolation. Every agent runs in its own secure environment.' },
-    { title: 'Privacy by Design', source: 'Zero Data Training', desc: 'Your documents, conversations, and knowledge bases are never used to train our models. Period.' },
-    { title: 'Community Driven', source: 'Early Access Program', desc: 'Built with feedback from real operators. Every feature ships because someone asked for it.' },
-  ];
-
-  const CATEGORY_COLORS: Record<string, string> = {
-    feature: 'text-emerald-600 bg-emerald-50',
-    partnership: 'text-blue-600 bg-blue-50',
-    release: 'text-purple-600 bg-purple-50',
-    event: 'text-amber-600 bg-amber-50',
-    research: 'text-rose-600 bg-rose-50',
-  };
-
-  const INDUSTRY_DATA: { title: string; desc: string; gradient: string; messages: { text: string; subtitle?: string; icon?: string; badge?: boolean }[]; features?: string[] }[] = [
-    {
-      title: 'Retail & E-commerce',
-      desc: 'Win back abandoned carts, push real-time tracking updates, and foster repeat sales. Convert casual window shoppers into lifelong brand advocates.',
-      gradient: 'from-emerald-400 to-green-500',
-      messages: [
-        { text: 'On the Way', subtitle: 'ETA 1 hour', icon: 'check' },
-        { text: 'Shipped!', icon: 'truck' },
-        { text: 'Processing', icon: 'building' },
-        { text: 'Order Placed!', icon: 'bag' },
-      ],
-      features: ['Abandoned cart recovery', 'Order tracking', 'Repeat purchase nudges'],
-    },
-    {
-      title: 'Schools & Education',
-      desc: 'Keep students and parents in the loop with instant alerts on deadlines and campus events. Instantly resolve admission FAQs without manual effort.',
-      gradient: 'from-purple-400 to-violet-600',
-      messages: [
-        { text: 'Course Update: New Material Posted!' },
-        { text: 'Admissions Query?' },
-        { text: 'DEADLINE: Physics Assignment, 11:59 PM' },
-      ],
-      features: ['Student enrollment', 'Parent notifications', 'FAQ automation'],
-    },
-    {
-      title: 'Real Estate',
-      desc: 'Coordinate house tours, broadcast new property listings, and nurture leads around the clock. Accelerate closings with lightning-fast chat responses.',
-      gradient: 'from-orange-400 to-amber-600',
-      messages: [
-        { text: 'Viewing Confirmed: 2 PM', icon: 'calendar' },
-        { text: 'New Listing: $750k, 3 Bed, 2 Bath' },
-        { text: 'Is this house near a park?' },
-      ],
-      features: ['Lead qualification', 'Viewing scheduling', 'Listing alerts'],
-    },
-    {
-      title: 'Travel & Hospitality',
-      desc: 'Instantly confirm reservations, send curated itineraries, and offer exclusive upgrades. Deliver a five-star guest experience from check-in to check-out.',
-      gradient: 'from-blue-400 to-sky-600',
-      messages: [
-        { text: 'Hotel Booking Confirmed' },
-        { text: 'Trip Planning Assistant Ready' },
-        { text: 'Flight Reminder: 2 hours before departure' },
-      ],
-      features: ['Booking confirmation', 'Itinerary generation', 'Guest engagement'],
-    },
-    {
-      title: 'Automotive',
-      desc: 'Drive foot traffic to your dealership, launch flash promotions, and run automated loyalty campaigns. Rev up your sales pipeline effortlessly.',
-      gradient: 'from-fuchsia-400 to-purple-600',
-      messages: [
-        { text: 'New Model Alerts' },
-        { text: 'BOOK TEST DRIVE', badge: true },
-        { text: 'FLASH SALE! - 25% OFF', badge: true },
-      ],
-      features: ['Test drive booking', 'Promotional campaigns', 'Lead routing'],
-    },
-    {
-      title: 'Medical & Healthcare',
-      desc: 'Automate patient scheduling, dispatch health reminders, and streamline follow-ups. Enhance care delivery and cut down on missed appointments seamlessly.',
-      gradient: 'from-red-500 to-rose-700',
-      messages: [
-        { text: "I'd like to book an appointment." },
-        { text: 'Let\'s find a time. Any preferred date?' },
-        { text: 'Yes, this Tuesday at 11 AM works.' },
-      ],
-      features: ['Appointment booking', 'Health reminders', 'Follow-up automation'],
-    },
-  ];
+  const active = STEPS[step];
 
   return (
-    <div className="flex flex-col min-h-screen bg-white text-zinc-900 selection:bg-emerald-500/20 overflow-x-hidden">
-      <ScrollProgress />
-
-      <main className="flex-1 relative z-10">
+    <div className="flex flex-col min-h-screen bg-white text-zinc-900 selection:bg-emerald-300/40 overflow-x-hidden">
+      <main className="flex-1">
         {/* ============================================================ */}
-        {/* HERO — Full-screen with massive headline                    */}
+        {/* HERO — white, headline left, orb right                       */}
         {/* ============================================================ */}
-        <section ref={heroRef} className="relative min-h-screen flex items-center overflow-hidden bg-zinc-950">
-          {/* Animated gradient background */}
-          <div className="absolute inset-0">
-            <div className="absolute inset-0 bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950" />
-            <motion.div
-              className="absolute inset-0"
-              animate={{
-                background: [
-                  'radial-gradient(ellipse 80% 60% at 70% 40%, rgba(16, 185, 129, 0.10) 0%, transparent 70%)',
-                  'radial-gradient(ellipse 80% 60% at 30% 60%, rgba(16, 185, 129, 0.06) 0%, transparent 70%)',
-                  'radial-gradient(ellipse 80% 60% at 70% 40%, rgba(16, 185, 129, 0.10) 0%, transparent 70%)',
-                ],
-              }}
-              transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-            />
-          </div>
-
-          {/* Grid pattern overlay */}
-          <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)', backgroundSize: '80px 80px' }} />
-
-          <motion.div
-            style={{ y: heroTextY, opacity: heroTextOpacity, scale: heroScale }}
-            className="w-full max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-16 pt-32 md:pt-44 pb-24"
-          >
-            <div className="max-w-4xl">
-              <motion.div variants={containerVariants} initial="hidden" animate="visible">
-                <motion.h1
-                  variants={itemVariants}
-                  className="text-6xl sm:text-7xl md:text-8xl lg:text-[110px] font-black tracking-[-0.03em] leading-[0.92] text-white mb-8"
-                >
-                  Hire an AI
-                  <br />
-                  <span className="bg-gradient-to-r from-emerald-400 via-emerald-300 to-cyan-400 bg-clip-text text-transparent">
-                    workforce.
-                  </span>
-                </motion.h1>
-
-                <motion.div variants={itemVariants} className="flex items-start gap-6 mb-12">
-                  <div className="hidden sm:block w-px h-20 bg-white/20 shrink-0 mt-2" />
-                  <div>
-                    <p className="text-white/70 text-lg md:text-xl max-w-xl leading-relaxed font-medium mb-8">
-                      Deploy autonomous AI agents that handle support, sales, and operations 24/7. No engineers needed. No headcount required. Just describe the job and go live.
-                    </p>
-                    <div className="flex flex-wrap items-center gap-4">
-                      <Show when="signed-in">
-                        <Link
-                          href="/onboarding"
-                          className="group inline-flex items-center gap-3 bg-white text-zinc-950 px-8 py-4 text-sm font-bold hover:bg-white/90 transition-all active:scale-[0.98]"
-                        >
-                          Deploy Your Agent
-                          <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                        </Link>
-                      </Show>
-                      <Show when="signed-out">
-                        <SignInButton mode="modal" fallbackRedirectUrl="/onboarding" signUpFallbackRedirectUrl="/onboarding">
-                          <button className="group inline-flex items-center gap-3 bg-white text-zinc-950 px-8 py-4 text-sm font-bold hover:bg-white/90 transition-all active:scale-[0.98] cursor-pointer">
-                            Deploy Your Agent
-                            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                          </button>
-                        </SignInButton>
-                      </Show>
-                      <Link
-                        href="#how-it-works"
-                        className="inline-flex items-center gap-2 text-sm font-bold text-white/50 hover:text-white transition-colors"
-                      >
-                        <PlugZap className="w-4 h-4" />
-                        See how it works
-                      </Link>
-                    </div>
-                  </div>
-                </motion.div>
-              </motion.div>
-            </div>
-          </motion.div>
-
-          {/* Scroll indicator */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 2 }}
-            className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2"
-          >
-            <motion.div animate={{ y: [0, 6, 0] }} transition={{ duration: 1.5, repeat: Infinity }} className="w-px h-10 bg-gradient-to-b from-white/40 to-transparent" />
-          </motion.div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* PERSPECTIVES — Editorial card grid with images              */}
-        {/* ============================================================ */}
-        <section className="relative py-24 md:py-36 bg-white">
-          <div className="max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-16">
-            <motion.div variants={fadeInUp} initial="hidden" whileInView="visible" viewport={viewport} className="flex items-end justify-between mb-16 md:mb-20">
-              <div>
-                <span className="text-xs font-bold text-emerald-600 uppercase tracking-widest mb-4 block">Insights</span>
-                <h2 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-[-0.03em] text-zinc-900">
-                  Perspectives
-                </h2>
+        <section className="relative bg-white">
+          <div className="max-w-[1240px] mx-auto px-6 sm:px-10 pt-28 md:pt-36 pb-16 md:pb-24 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-10 lg:gap-16 items-center">
+            <motion.div initial="hidden" animate="visible" variants={reveal}>
+              <Eyebrow className="text-zinc-700">AI customer support for small businesses</Eyebrow>
+              <h1 className="text-[2.5rem] leading-[1.08] sm:text-5xl md:text-6xl lg:text-[64px] font-bold tracking-[-0.03em] text-zinc-950 mb-6">
+                An AI support agent that answers from <Mark>your business docs.</Mark>
+              </h1>
+              <p className="text-zinc-600 text-base md:text-lg leading-relaxed max-w-xl mb-8">
+                Upload your FAQs and policies. VOID answers customer questions on your website, WhatsApp and Telegram. Made for teams without an engineer: setup is forms and file uploads, <strong className="font-semibold text-zinc-900">no code</strong>.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <PrimaryCta className={btnDark} fallbackLabel="Set up your agent" />
+                <EarlyAccessBadge />
               </div>
-              <Link href="#" className="hidden md:inline-flex items-center gap-2 text-sm font-bold text-zinc-500 hover:text-zinc-900 transition-colors">
-                View all <ArrowRight className="w-4 h-4" />
+              <Link href="#demo" className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-600 hover:text-zinc-950 transition-colors">
+                See a real answer from a sample policy <ChevronRight className="w-4 h-4" />
               </Link>
             </motion.div>
 
-            {blogLoading ? (
-              <div className="flex gap-6 overflow-hidden">
-                {[1, 2, 3, 4].map(i => (
-                  <div key={i} className="min-w-[300px] md:min-w-[340px] animate-pulse">
-                    <div className="aspect-[4/3] bg-zinc-100 rounded-sm mb-4" />
-                    <div className="h-3 w-16 bg-zinc-100 rounded mb-3" />
-                    <div className="h-5 w-full bg-zinc-100 rounded mb-2" />
-                    <div className="h-5 w-3/4 bg-zinc-100 rounded" />
-                  </div>
-                ))}
-              </div>
-            ) : (
-            <div className="flex gap-6 overflow-x-auto pb-4 -mx-6 px-6 md:-mx-10 md:px-10 lg:-mx-16 lg:px-16 snap-x snap-mandatory scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-              {displayBlogs.map((p: any, i: number) => (
-                <motion.article
-                  key={p.title + i}
-                  initial={{ opacity: 0, y: 40 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={viewport}
-                  transition={{ duration: 0.6, delay: i * 0.08, ease }}
-                  className="group cursor-pointer min-w-[300px] md:min-w-[340px] snap-start"
-                >
-                  <div className="relative aspect-[4/3] rounded-sm overflow-hidden mb-6 bg-zinc-100">
-                    <img
-                      src={p.imageUrl || p.image}
-                      alt={p.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                      loading="lazy"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
-                    <motion.div className="absolute bottom-4 right-4 w-10 h-10 rounded-full bg-white/90 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">
-                      <ArrowUpRight className="w-5 h-5 text-zinc-900" />
-                    </motion.div>
-                  </div>
-                  <div className="flex items-center gap-3 mb-3">
-                    <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider">{p.tag || p.category}</span>
-                    {p.readTime && <span className="text-[10px] text-zinc-300">· {p.readTime}</span>}
-                  </div>
-                  <h3 className="text-xl font-bold text-zinc-900 mb-3 group-hover:text-emerald-600 transition-colors leading-tight">{p.title}</h3>
-                  <p className="text-zinc-500 text-sm leading-relaxed">{p.excerpt || p.desc}</p>
-                </motion.article>
-              ))}
-            </div>
-            )}
+            <motion.div initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, ease }} className="hidden sm:block">
+              <HeroVisual />
+            </motion.div>
           </div>
         </section>
 
         {/* ============================================================ */}
-        {/* MIXED MEDIA + TEXT — Split layout with dashboard visual      */}
+        {/* DEMO — charcoal band with a rounded card                     */}
         {/* ============================================================ */}
-        <section className="relative py-24 md:py-36 bg-zinc-50">
-          <div className="max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-16">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center">
-              {/* Left — Visual */}
-              <motion.div
-                initial={{ opacity: 0, x: -40 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={viewport}
-                transition={{ duration: 0.8, ease }}
-                className="relative"
-              >
-                <div className="aspect-[4/3] rounded-sm overflow-hidden bg-zinc-900 relative">
-                  <img
-                    src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&h=600&fit=crop"
-                    alt="VOID Analytics Dashboard"
-                    className="w-full h-full object-cover opacity-80"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-zinc-900/90 via-zinc-900/30 to-transparent" />
-                  {/* Dashboard overlay */}
-                  <div className="absolute inset-0 p-8 flex flex-col justify-between">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse" />
-                        <span className="text-white/60 text-xs font-bold uppercase tracking-wider">Agent Active</span>
-                      </div>
-                      <span className="text-white/30 text-xs font-mono">v2.4.1</span>
-                    </div>
-                    <div>
-                      <div className="flex items-end gap-1 mb-4">
-                        {[40, 65, 45, 80, 55, 90, 70, 95, 85, 100, 88, 72].map((h, i) => (
-                          <motion.div
-                            key={i}
-                            className="flex-1 bg-emerald-500/50 rounded-t"
-                            initial={{ height: 0 }}
-                            whileInView={{ height: `${h}%` }}
-                            viewport={viewport}
-                            transition={{ duration: 0.6, delay: i * 0.05, ease }}
-                          />
-                        ))}
-                      </div>
-                      <div className="flex justify-between text-white/40 text-[10px] font-bold uppercase tracking-wider">
-                        <span>Jan</span><span>Jun</span><span>Dec</span>
-                      </div>
-                    </div>
-                  </div>
+        <section id="demo" className="relative bg-zinc-800 text-white scroll-mt-20">
+          <div className="max-w-[1240px] mx-auto px-6 sm:px-10 py-20 md:py-28 grid grid-cols-1 lg:grid-cols-[0.9fr_1.1fr] gap-10 lg:gap-16 items-start">
+            <motion.div variants={reveal} initial="hidden" whileInView="visible" viewport={viewport}>
+              <Eyebrow className="text-emerald-300">Demo using sample data</Eyebrow>
+              <h2 className="text-3xl sm:text-4xl md:text-[44px] leading-[1.1] font-bold tracking-[-0.02em] mb-6">
+                One policy doc in.
+                <br />
+                <span className="text-emerald-400">A clear answer out.</span>
+              </h2>
+              <p className="text-white/70 text-base md:text-lg leading-relaxed mb-8 max-w-md">
+                We gave VOID a sample store&apos;s shipping policy and asked a common customer question. On the right is its actual reply.
+              </p>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+                <div className="flex items-center gap-2 mb-3 text-white/50">
+                  <FileText className="w-4 h-4" />
+                  <span className="text-xs font-semibold">sample-store-policy.txt</span>
                 </div>
-              </motion.div>
+                <p className="text-sm text-white/70 leading-relaxed">{DEMO_POLICY_EXCERPT}</p>
+              </div>
+            </motion.div>
 
-              {/* Right — Text */}
-              <motion.div variants={slideInRight} initial="hidden" whileInView="visible" viewport={viewport}>
-                <span className="text-xs font-bold text-emerald-600 uppercase tracking-widest mb-6 block">What VOID does</span>
-                <h2 className="text-4xl sm:text-5xl font-black tracking-[-0.03em] text-zinc-900 mb-6 leading-tight">
-                  Your AI agent,
-                  <br />
-                  <span className="text-emerald-600">your rules.</span>
-                </h2>
-                <p className="text-zinc-500 text-lg leading-relaxed mb-8">
-                  VOID deploys autonomous agents trained on your business. They handle conversations across every channel — learning privately from your knowledge base.
-                </p>
-                <div className="space-y-4 mb-10">
-                  {[
-                    'Upload docs, paste text, or crawl your website to train your agent',
-                    'Connect WhatsApp, Telegram, web chat, and email in one click',
-                    'Monitor every conversation from a real-time analytics dashboard',
-                  ].map((item) => (
-                    <div key={item} className="flex items-start gap-3">
-                      <ChevronRight className="w-4 h-4 text-emerald-600 shrink-0 mt-1" />
-                      <span className="text-sm font-semibold text-zinc-700">{item}</span>
-                    </div>
-                  ))}
+            <motion.div
+              variants={reveal}
+              initial="hidden"
+              whileInView="visible"
+              viewport={viewport}
+              className="rounded-[28px] bg-zinc-700/70 border border-white/10 p-5 sm:p-8 space-y-5"
+            >
+              <div className="flex items-start gap-3 justify-end">
+                <p className="rounded-2xl rounded-tr-sm bg-emerald-400 text-zinc-950 text-sm font-medium px-4 py-3 max-w-[85%]">{DEMO_QUESTION}</p>
+                <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0">
+                  <User className="w-4 h-4 text-white/70" />
                 </div>
-                <Link href="#" className="inline-flex items-center gap-2 text-sm font-bold text-zinc-900 hover:text-emerald-600 transition-colors group">
-                  Learn more
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              </div>
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-full bg-emerald-400/15 flex items-center justify-center shrink-0">
+                  <Bot className="w-4 h-4 text-emerald-300" />
+                </div>
+                <div className="rounded-2xl rounded-tl-sm bg-zinc-900/50 text-sm text-white/80 leading-relaxed px-4 py-3 space-y-3 max-w-[85%]">
+                  {renderAnswer(DEMO_ANSWER)}
+                </div>
+              </div>
+              <p className="text-xs text-white/50 border-t border-white/10 pt-4">
+                Demo using sample data. The agent only knows what&apos;s in the uploaded document. It can&apos;t see or change real orders.
+              </p>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* ============================================================ */}
+        {/* HOW IT WORKS — centred heading + pill tabs                   */}
+        {/* ============================================================ */}
+        <section id="how-it-works" className="bg-white scroll-mt-20">
+          <div className="max-w-[1240px] mx-auto px-6 sm:px-10 py-20 md:py-28">
+            <motion.div variants={reveal} initial="hidden" whileInView="visible" viewport={viewport} className="text-center max-w-3xl mx-auto mb-10 md:mb-12">
+              <Eyebrow className="text-zinc-700">How it works</Eyebrow>
+              <h2 className="text-3xl sm:text-4xl md:text-[44px] leading-[1.1] font-bold tracking-[-0.02em] text-zinc-950 mb-5">
+                Three steps. <Mark>No code.</Mark>
+              </h2>
+              <p className="text-zinc-600 text-base md:text-lg">Describe → Upload → Share. Change your docs any time and the answers follow.</p>
+            </motion.div>
+
+            <div role="tablist" aria-label="Setup steps" className="mx-auto mb-8 flex w-full max-w-md items-center justify-between gap-1 rounded-xl bg-zinc-100 p-1">
+              {STEPS.map((s, i) => (
+                <button
+                  key={s.tab}
+                  role="tab"
+                  aria-selected={step === i}
+                  aria-controls="step-panel"
+                  onClick={() => setStep(i)}
+                  className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors cursor-pointer ${step === i ? 'bg-zinc-950 text-white' : 'text-zinc-700 hover:text-zinc-950'}`}
+                >
+                  <span className="text-xs opacity-60 mr-1">{String(i + 1).padStart(2, '0')}</span> {s.tab}
+                </button>
+              ))}
+            </div>
+
+            <div id="step-panel" role="tabpanel" className="rounded-[28px] border border-zinc-200 bg-zinc-50 overflow-hidden">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={step}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 0.3, ease }}
+                  className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-8 p-8 md:p-12 items-center"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-emerald-700 mb-2">Step {step + 1} of {STEPS.length}</p>
+                    <h3 className="text-2xl md:text-3xl font-bold tracking-tight text-zinc-950 mb-3">{active.title}</h3>
+                    <p className="text-zinc-600 mb-6 max-w-xl">{active.desc}</p>
+                    <ul className="space-y-3">
+                      {active.points.map((p) => (
+                        <li key={p} className="flex items-start gap-2 text-zinc-800 font-medium">
+                          <ChevronRight className="w-4 h-4 text-emerald-600 mt-1 shrink-0" strokeWidth={3} />
+                          {p}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <span aria-hidden className="hidden md:block text-[160px] leading-none font-bold tracking-tighter text-zinc-200 select-none">
+                    {String(step + 1).padStart(2, '0')}
+                  </span>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            <p className="mt-6 text-center text-sm text-zinc-600">
+              Need help with setup?{' '}
+              <a href={`mailto:${SETUP_HELP_EMAIL}?subject=${encodeURIComponent('VOID setup help')}`} className="font-semibold text-zinc-950 underline decoration-emerald-400 decoration-2 underline-offset-4 hover:text-emerald-700">
+                Email {SETUP_HELP_EMAIL}
+              </a>
+            </p>
+          </div>
+        </section>
+
+        {/* ============================================================ */}
+        {/* STATEMENT BAND — black                                       */}
+        {/* ============================================================ */}
+        <section className="bg-zinc-950 text-white">
+          <div className="max-w-[1240px] mx-auto px-6 sm:px-10 py-16 md:py-20">
+            <div className="flex flex-wrap gap-x-10 gap-y-2 md:justify-end mb-8 text-emerald-400 font-semibold text-base md:text-lg">
+              <span>Answers from your docs</span>
+              <span>Web, WhatsApp &amp; Telegram</span>
+              <span>No code</span>
+            </div>
+            <div className="border-t border-white/15 pt-10 flex flex-col md:flex-row md:items-center md:justify-between gap-8">
+              <h2 className="text-3xl sm:text-4xl md:text-[44px] leading-[1.1] font-bold tracking-[-0.02em]">
+                Your documents become <span className="text-emerald-400">your support desk.</span>
+              </h2>
+              <div className="shrink-0">
+                <PrimaryCta className={btnLight} fallbackLabel="Set up your agent" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ============================================================ */}
+        {/* WORKS WITH — light grey + marquee                            */}
+        {/* ============================================================ */}
+        <section className="bg-zinc-50">
+          <div className="max-w-[1240px] mx-auto px-6 sm:px-10 pt-20 md:pt-28 pb-10">
+            <motion.div variants={reveal} initial="hidden" whileInView="visible" viewport={viewport}>
+              <Eyebrow className="text-zinc-700">Works with what you have</Eyebrow>
+              <h2 className="text-3xl sm:text-4xl md:text-[44px] leading-[1.1] font-bold tracking-[-0.02em] text-zinc-950">
+                Your files in.
+                <br />
+                <Mark>Your channels</Mark> out.
+              </h2>
+            </motion.div>
+          </div>
+          <div className="pb-20 md:pb-28">
+            <Marquee />
+          </div>
+        </section>
+
+        {/* ============================================================ */}
+        {/* WHAT YOU GET — black with rounded charcoal card              */}
+        {/* ============================================================ */}
+        <section className="bg-zinc-950 py-16 md:py-24">
+          <div className="max-w-[1240px] mx-auto px-6 sm:px-10">
+            <div className="rounded-[28px] bg-zinc-900 border border-white/5 p-8 md:p-14 grid grid-cols-1 lg:grid-cols-[0.9fr_auto_1.1fr] gap-10 lg:gap-12">
+              <motion.div variants={reveal} initial="hidden" whileInView="visible" viewport={viewport}>
+                <Eyebrow className="text-white/60">What you get</Eyebrow>
+                <h2 className="text-3xl sm:text-4xl md:text-[44px] leading-[1.1] font-bold tracking-[-0.02em] text-white mb-6">
+                  Support answers, <Mark tone="dark">minus the busywork.</Mark>
+                </h2>
+                <p className="text-white/60 text-base md:text-lg leading-relaxed mb-8 max-w-md">
+                  Stop typing the same replies about shipping, returns and opening hours. VOID answers from your documents, and you can read every conversation in your dashboard.
+                </p>
+                <Link href="/pricing" className={btnEmerald}>
+                  See pricing <ArrowBox />
                 </Link>
               </motion.div>
-            </div>
-          </div>
-        </section>
 
-        {/* ============================================================ */}
-        {/* LARGE QUOTE — Testimonial block                              */}
-        {/* ============================================================ */}
-        <section ref={quoteRef} className="relative py-32 md:py-44 bg-zinc-950 overflow-hidden">
-          <div className="absolute inset-0">
-            <div className="absolute top-0 left-0 w-[50%] h-[50%] bg-emerald-500/[0.06] blur-[120px] rounded-full" />
-            <div className="absolute bottom-0 right-0 w-[40%] h-[40%] bg-cyan-500/[0.04] blur-[100px] rounded-full" />
-          </div>
-          <motion.div style={{ scale: quoteScale, opacity: quoteOpacity }} className="max-w-[1000px] mx-auto px-6 sm:px-10 text-center relative z-10">
-            <div className="text-emerald-500/10 text-[120px] md:text-[200px] font-black leading-none select-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none">
-              &ldquo;
-            </div>
-            <blockquote className="relative">
-              <p className="text-2xl sm:text-3xl md:text-4xl font-medium text-white leading-snug mb-10 tracking-tight">
-                {TESTIMONIAL.quote}
-              </p>
-              <footer className="flex flex-col items-center gap-2">
-                <div className="w-12 h-px bg-emerald-500/40 mb-4" />
-                <cite className="not-italic">
-                  <span className="text-white font-bold block">{TESTIMONIAL.author}</span>
-                  <span className="text-white/40 text-sm">{TESTIMONIAL.role}</span>
-                </cite>
-              </footer>
-            </blockquote>
-          </motion.div>
-        </section>
+              <div className="hidden lg:block w-px bg-white/10" />
 
-        {/* ============================================================ */}
-        {/* HOW IT WORKS — Clean numbered steps                         */}
-        {/* ============================================================ */}
-        <section id="how-it-works" className="relative py-24 md:py-36 bg-white">
-          <div className="max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-16">
-            <motion.div variants={fadeInUp} initial="hidden" whileInView="visible" viewport={viewport} className="max-w-2xl mb-20 md:mb-28">
-              <span className="text-xs font-bold text-emerald-600 uppercase tracking-widest mb-4 block">How it works</span>
-              <h2 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-[-0.03em] text-zinc-900">
-                Live in three steps.
-              </h2>
-              <p className="mt-6 text-zinc-500 text-lg md:text-xl font-medium">
-                No engineers. No six-month rollout. Ship your first agent today.
-              </p>
-            </motion.div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-0 md:gap-0 border-t border-zinc-200">
-              {STEPS.map((s, i) => (
-                <motion.div
-                  key={s.step}
-                  initial={{ opacity: 0, y: 40 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={viewport}
-                  transition={{ duration: 0.6, delay: i * 0.12, ease }}
-                  className={`relative py-12 md:py-16 ${i < 2 ? 'md:border-r md:border-zinc-200 md:pr-12' : ''} ${i < STEPS.length - 1 ? 'border-b md:border-b-0 border-zinc-200' : ''} ${i > 0 ? 'md:pl-12' : ''}`}
-                >
-                  <span className="text-6xl font-black text-zinc-100 tabular-nums select-none mb-6 block">{s.step}</span>
-                  <div className="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center mb-6">
-                    <s.icon className="w-5 h-5 text-emerald-600" />
-                  </div>
-                  <h3 className="text-xl font-bold text-zinc-900 mb-3">{s.title}</h3>
-                  <p className="text-zinc-500 text-sm font-medium leading-relaxed">{s.desc}</p>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* USE CASES — Cards with metrics                               */}
-        {/* ============================================================ */}
-        <section className="relative py-24 md:py-36 bg-zinc-50">
-          <div className="max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-16">
-            <motion.div variants={fadeInUp} initial="hidden" whileInView="visible" viewport={viewport} className="max-w-2xl mb-16 md:mb-24">
-              <span className="text-xs font-bold text-emerald-600 uppercase tracking-widest mb-4 block">Use Cases</span>
-              <h2 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-[-0.03em] text-zinc-900">
-                One workforce.
-                <br />
-                Every department.
-              </h2>
-            </motion.div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {USE_CASES.map((u, i) => (
-                <motion.div
-                  key={u.tag}
-                  initial={{ opacity: 0, y: 40 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={viewport}
-                  transition={{ duration: 0.6, delay: i * 0.1, ease }}
-                  className="group"
-                >
-                  <Link href="/marketplace" className="block">
-                    <div className="bg-white rounded-sm border border-zinc-200 p-8 md:p-10 hover:border-zinc-300 hover:shadow-lg hover:shadow-zinc-200/50 transition-all duration-500 h-full">
-                      <div className="flex items-center justify-between mb-8">
-                        <div className="w-14 h-14 rounded-xl bg-emerald-50 flex items-center justify-center group-hover:bg-emerald-100 transition-colors">
-                          <u.icon className="w-6 h-6 text-emerald-600" />
-                        </div>
-                        <span className="text-4xl font-black text-zinc-100 tabular-nums">{u.metric}</span>
-                      </div>
-                      <span className="text-xs font-bold uppercase tracking-widest text-emerald-600 mb-3 block">{u.tag}</span>
-                      <h3 className="text-xl font-bold text-zinc-900 mb-3 group-hover:text-emerald-600 transition-colors">{u.title}</h3>
-                      <p className="text-zinc-500 text-sm font-medium leading-relaxed mb-6">{u.desc}</p>
-                      <div className="flex items-center gap-2 text-sm font-bold text-zinc-900 group-hover:text-emerald-600 group-hover:gap-3 transition-all">
-                        Explore <ArrowRight className="w-4 h-4" />
-                      </div>
-                    </div>
-                  </Link>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* FEATURES — Grid                                              */}
-        {/* ============================================================ */}
-        <section className="relative py-24 md:py-36 bg-white">
-          <div className="max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-16">
-            <motion.div variants={fadeInUp} initial="hidden" whileInView="visible" viewport={viewport} className="max-w-2xl mb-16 md:mb-24">
-              <span className="text-xs font-bold text-emerald-600 uppercase tracking-widest mb-4 block">Why VOID</span>
-              <h2 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-[-0.03em] text-zinc-900">
-                Built to scale.
-                <br />
-                Early to market.
-              </h2>
-            </motion.div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 bg-white">
-              {FEATURES.map((f, i) => (
-                <motion.div
-                  key={f.title}
-                  initial={{ opacity: 0, y: 30 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={viewport}
-                  transition={{ duration: 0.5, delay: i * 0.06, ease }}
-                  className="bg-white p-8 md:p-10 group hover:bg-zinc-50 transition-colors duration-300"
-                >
-                  <f.icon className="w-6 h-6 text-emerald-600 mb-6" strokeWidth={1.5} />
-                  <h3 className="text-lg font-bold text-zinc-900 mb-3">{f.title}</h3>
-                  <p className="text-zinc-500 text-sm font-medium leading-relaxed">{f.desc}</p>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-{/* ============================================================ */}
-        {/* INDUSTRY SOLUTIONS — Cards with gradient backgrounds         */}
-        {/* ============================================================ */}
-        <section className="relative py-24 md:py-36 bg-white overflow-hidden">
-          <div className="max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-16">
-            <motion.div variants={fadeInUp} initial="hidden" whileInView="visible" viewport={viewport} className="max-w-2xl mb-16 md:mb-24">
-              <span className="text-xs font-bold text-emerald-600 uppercase tracking-widest mb-4 block">Industry Solutions</span>
-              <h2 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-[-0.03em] text-zinc-900">
-                Built for every
-                <br />
-                industry.
-              </h2>
-              <p className="mt-6 text-zinc-500 text-lg md:text-xl font-medium">
-                From retail to healthcare, deploy AI agents that understand your business.
-              </p>
-            </motion.div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 bg-white">
-              {INDUSTRY_DATA.map((industry, idx) => (
-                <motion.div
-                  key={industry.title}
-                  initial={{ opacity: 0, y: 30 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={viewport}
-                  transition={{ duration: 0.5, delay: idx * 0.06, ease }}
-                  className="bg-white p-8 md:p-10 group hover:bg-zinc-50 transition-colors duration-300"
-                >
-                  <Link href="/create-worker" className="block">
-                    {/* Illustration / Visual area */}
-                    <div className="relative mb-6 overflow-hidden rounded-sm aspect-[4/3] bg-zinc-100">
-                      <div className={`absolute inset-0 bg-gradient-to-br ${industry.gradient} opacity-90`} />
-                      {/* Stylized character illustration */}
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <svg viewBox="0 0 100 100" className="w-20 h-20 text-white/30">
-                          <ellipse cx="50" cy="70" rx="30" ry="10" fill="currentColor" />
-                          <circle cx="50" cy="40" r="25" fill="currentColor" />
-                          <ellipse cx="40" cy="38" rx="4" ry="6" fill="rgba(255,255,255,0.4)" />
-                          <ellipse cx="60" cy="38" rx="4" ry="6" fill="rgba(255,255,255,0.4)" />
-                          <path d="M40 45 Q50 52 60 45" stroke="rgba(255,255,255,0.5)" strokeWidth="2" fill="none" strokeLinecap="round" />
-                        </svg>
-                      </div>
-                      {/* Message bubbles floating */}
-                      <div className="absolute bottom-3 left-3 right-3 flex flex-wrap gap-1.5 justify-end">
-                        {industry.messages.slice(0, 3).map((msg, j) => (
-                          <div key={j} className="bg-white/30 backdrop-blur-sm rounded-lg px-2.5 py-1.5 text-[10px] font-bold text-white max-w-[60%]">
-                            {msg.text}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                    
-                    {/* Content */}
-                    <span className="text-xs font-bold uppercase tracking-widest text-emerald-600 mb-3 block">{industry.title}</span>
-                    <h3 className="text-lg font-bold text-zinc-900 mb-3 leading-snug">{industry.desc}</h3>
-                    
-                    {/* Features row */}
-                    {industry.features && (
-                      <div className="flex flex-wrap gap-2 mb-6">
-                        {industry.features.map((feature, fIdx) => (
-                          <span key={fIdx} className="px-2.5 py-1 bg-emerald-50 text-emerald-600 rounded-md text-[10px] font-bold uppercase tracking-wider">
-                            {feature}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    
-                    {/* CTA */}
-                    <div className="flex items-center gap-2 text-sm font-bold text-zinc-900 group-hover:text-emerald-600 group-hover:gap-3 transition-all">
-                      Explore <ArrowRight className="w-4 h-4" />
-                    </div>
-                  </Link>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* AWARDS — Recognition                                         */}
-        {/* ============================================================ */}
-        <section className="relative py-24 md:py-36 bg-zinc-50">
-          <div className="max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-16">
-            <motion.div variants={fadeInUp} initial="hidden" whileInView="visible" viewport={viewport} className="text-center mb-16 md:mb-24">
-              <span className="text-xs font-bold text-emerald-600 uppercase tracking-widest mb-4 block">Recognition</span>
-              <h2 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-[-0.03em] text-zinc-900">
-                A Leader in Reinvention
-              </h2>
-            </motion.div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {AWARDS.map((a, i) => (
-                <motion.div
-                  key={a.title}
-                  initial={{ opacity: 0, y: 40 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={viewport}
-                  transition={{ duration: 0.6, delay: i * 0.1, ease }}
-                  className="bg-white rounded-sm border border-zinc-200 p-8 md:p-10 text-center hover:shadow-lg hover:shadow-zinc-200/50 transition-all duration-500"
-                >
-                  <div className="w-16 h-16 rounded-full bg-emerald-50 flex items-center justify-center mx-auto mb-6">
-                    <Shield className="w-7 h-7 text-emerald-600" strokeWidth={1.5} />
-                  </div>
-                  <h3 className="text-lg font-bold text-zinc-900 mb-2">{a.title}</h3>
-                  <p className="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-4">{a.source}</p>
-                  <p className="text-zinc-500 text-sm leading-relaxed">{a.desc}</p>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* NEWS — Dynamic from API or fallback static                   */}
-        {/* ============================================================ */}
-        <section className="relative py-24 md:py-32 bg-zinc-950 overflow-hidden">
-          <div className="max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-16">
-            <motion.div variants={fadeInUp} initial="hidden" whileInView="visible" viewport={viewport} className="flex items-end justify-between mb-12 md:mb-16">
               <div>
-                <span className="text-xs font-bold text-emerald-400 uppercase tracking-widest mb-4 block">Latest</span>
-                <h2 className="text-3xl sm:text-4xl font-black tracking-[-0.03em] text-white">
-                  News & Updates
-                </h2>
-              </div>
-              <div className="hidden md:flex items-center gap-2">
-                <button
-                  onClick={() => setNewsIndex(Math.max(0, newsIndex - 1))}
-                  className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-white/50 hover:text-white hover:border-white/40 transition-colors disabled:opacity-30"
-                  disabled={newsIndex === 0}
-                >
-                  <ChevronRight className="w-4 h-4 rotate-180" />
-                </button>
-                <button
-                  onClick={() => setNewsIndex(Math.min(displayNews.length - 2, newsIndex + 1))}
-                  className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-white/50 hover:text-white hover:border-white/40 transition-colors disabled:opacity-30"
-                  disabled={newsIndex >= displayNews.length - 2}
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </motion.div>
-
-            <div className="overflow-hidden">
-              {newsLoading ? (
-                <div className="flex gap-6">
-                  {[1, 2, 3].map(i => (
-                    <div key={i} className="min-w-[320px] md:min-w-[340px]">
-                      <div className="h-px bg-white/10 mb-6" />
-                      <div className="h-3 w-20 bg-white/10 rounded mb-3" />
-                      <div className="h-5 w-full bg-white/10 rounded mb-2" />
-                      <div className="h-5 w-3/4 bg-white/10 rounded" />
-                    </div>
+                <p className="text-white/50 text-sm mb-5">Available today:</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {FEATURES.map((f, i) => (
+                    <motion.div
+                      key={f.title}
+                      initial={{ opacity: 0, y: 16 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={viewport}
+                      transition={{ duration: 0.5, delay: i * 0.05, ease }}
+                      className="group aspect-[4/3] rounded-xl bg-white/[0.03] hover:bg-emerald-400/10 border border-white/5 hover:border-emerald-400/30 p-4 flex flex-col justify-between transition-colors"
+                    >
+                      <f.icon className="w-5 h-5 text-emerald-400" strokeWidth={1.75} />
+                      <span className="text-sm font-semibold text-white/85 leading-snug">{f.title}</span>
+                    </motion.div>
                   ))}
                 </div>
-              ) : (
-                <motion.div
-                  className="flex gap-6"
-                  animate={{ x: `-${newsIndex * 360}px` }}
-                  transition={{ duration: 0.5, ease }}
-                >
-                  {displayNews.map((n, i) => {
-                    const date = n.date || (n.createdAt ? new Date(n.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '');
-                    const category = n.category || 'release';
-                    const catColor = CATEGORY_COLORS[category] || 'text-zinc-400 bg-white/10';
-
-                    return (
-                      <motion.article
-                        key={n.title + i}
-                        initial={{ opacity: 0, y: 30 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={viewport}
-                        transition={{ duration: 0.5, delay: i * 0.08, ease }}
-                        className="min-w-[320px] md:min-w-[340px] group cursor-pointer"
-                      >
-                        <div className="h-px bg-white/10 mb-6 group-hover:bg-emerald-500/50 transition-colors" />
-                        <div className="flex items-center gap-3 mb-3">
-                          <Calendar className="w-3 h-3 text-white/30" />
-                          <time className="text-xs font-bold text-white/30 uppercase tracking-wider">{date}</time>
-                        </div>
-                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${catColor} mb-3 inline-block`}>{category}</span>
-                        <h3 className="text-base font-bold text-white mt-2 mb-4 leading-snug group-hover:text-emerald-400 transition-colors">{n.title}</h3>
-                        {n.description && <p className="text-white/40 text-xs leading-relaxed line-clamp-2 mb-4">{n.description}</p>}
-                        {n.link ? (
-                          <a href={n.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                            Read more <ArrowRight className="w-3 h-3" />
-                          </a>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                            Read more <ArrowRight className="w-3 h-3" />
-                          </span>
-                        )}
-                      </motion.article>
-                    );
-                  })}
-                </motion.div>
-              )}
+                <p className="text-white/40 text-xs mt-5">WhatsApp needs a Meta Business account. Channel availability depends on your plan.</p>
+              </div>
             </div>
           </div>
         </section>
 
         {/* ============================================================ */}
-        {/* CTA — Clean editorial call-to-action                         */}
+        {/* FINAL CTA                                                    */}
         {/* ============================================================ */}
-        <section className="relative py-28 md:py-44 bg-white overflow-hidden">
-          <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-emerald-500/[0.04] blur-[120px] rounded-full pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-cyan-500/[0.03] blur-[100px] rounded-full pointer-events-none" />
-
-          <div className="max-w-[1000px] mx-auto px-6 sm:px-10 text-center relative z-10">
-            <motion.div initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={viewport} transition={{ duration: 0.8, ease }}>
-              <h2 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-[-0.03em] text-zinc-900 mb-6 leading-tight">
-                Deploy your first
-                <br />
-                AI agent today.
+        <section className="bg-zinc-50 border-t border-zinc-200">
+          <div className="max-w-[1240px] mx-auto px-6 sm:px-10 py-20 md:py-28 grid grid-cols-1 lg:grid-cols-[1.2fr_0.8fr] gap-10 items-end">
+            <motion.div variants={reveal} initial="hidden" whileInView="visible" viewport={viewport}>
+              <Eyebrow className="text-zinc-700">Early access</Eyebrow>
+              <h2 className="text-4xl sm:text-5xl md:text-6xl leading-[1.05] font-bold tracking-[-0.03em] text-zinc-950">
+                Let your docs <Mark>answer the questions.</Mark>
               </h2>
-              <p className="text-zinc-500 text-lg md:text-xl font-medium max-w-xl mx-auto mb-12">
-                Start free. No credit card required. Your agent goes live in under 5 minutes.
-              </p>
-
-              <div className="flex flex-col items-center gap-8">
-                <Show when="signed-in">
-                  <Link href="/dashboard" className="group bg-zinc-900 text-white hover:bg-zinc-800 px-12 py-5 text-base font-bold transition-all active:scale-[0.98]">
-                    Enter the Console
-                    <ArrowRight className="inline-block w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                  </Link>
-                </Show>
-                <Show when="signed-out">
-                  <SignInButton mode="modal" fallbackRedirectUrl="/onboarding" signUpFallbackRedirectUrl="/onboarding">
-                    <button className="group bg-zinc-900 text-white hover:bg-zinc-800 px-12 py-5 text-base font-bold transition-all active:scale-[0.98] cursor-pointer">
-                      Start free
-                      <ArrowRight className="inline-block w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                    </button>
-                  </SignInButton>
-                </Show>
-
-                <motion.div initial="hidden" whileInView="visible" viewport={viewport} variants={containerVariants} className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
-                  {['No credit card required', '14-day free trial', 'Cancel anytime'].map((t) => (
-                    <motion.span key={t} variants={itemVariants} className="flex items-center gap-2 text-sm font-medium text-zinc-400">
-                      <Check className="w-4 h-4 text-zinc-300 shrink-0" />
-                      {t}
-                    </motion.span>
-                  ))}
-                </motion.div>
-              </div>
             </motion.div>
+            <div>
+              <p className="text-zinc-600 text-base md:text-lg mb-6">
+                VOID is in early access.{' '}
+                {WAITLIST_ENABLED ? 'Join the waitlist and we’ll email you when your spot opens.' : 'Create your agent and try it with your own documents.'}
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <PrimaryCta className={btnDark} fallbackLabel="Start free" signedInLabel="Open your dashboard" signedInHref="/dashboard" />
+                <Link href="/pricing" className="group inline-flex items-center gap-2 px-3 py-3 text-sm font-semibold text-zinc-700 hover:text-zinc-950">
+                  Pricing <ChevronRight className="w-4 h-4" />
+                </Link>
+              </div>
+              <p className="mt-5 text-sm text-zinc-500">
+                Need help getting set up? Email{' '}
+                <a href={`mailto:${SETUP_HELP_EMAIL}?subject=${encodeURIComponent('VOID setup help')}`} className="font-semibold text-zinc-800 underline decoration-emerald-400 decoration-2 underline-offset-4 hover:text-emerald-700">
+                  {SETUP_HELP_EMAIL}
+                </a>
+              </p>
+            </div>
           </div>
         </section>
       </main>

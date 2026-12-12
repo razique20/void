@@ -27,22 +27,20 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "VOID — Hire an AI Workforce That Never Sleeps",
+    default: "VOID — An AI support agent that answers from your business docs",
     template: "%s | VOID",
   },
   description:
-    "Deploy autonomous AI agents that handle support, sales, and customer workflows 24/7. Scale your team with intelligent agents that work globally, autonomously, and seamlessly.",
+    "VOID is an AI support agent that answers customer questions from your business docs — on your website, WhatsApp and Telegram. No-code setup for small businesses without an engineering team.",
   keywords: [
-    "AI agents",
-    "AI workforce",
-    "autonomous AI",
-    "customer support AI",
-    "sales automation",
-    "AI chatbot",
-    "AI customer service",
-    "business automation",
-    "AI agents",
-    "deploy AI",
+    "AI support agent",
+    "AI customer support",
+    "customer support chatbot",
+    "FAQ chatbot",
+    "no-code chatbot",
+    "small business customer service",
+    "WhatsApp support bot",
+    "Telegram support bot",
   ],
   authors: [{ name: "VOID" }],
   creator: "VOID",
@@ -51,23 +49,23 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://void.ai",
     siteName: "VOID",
-    title: "VOID — Hire an AI Workforce That Never Sleeps",
+    title: "VOID — An AI support agent that answers from your business docs",
     description:
-      "Deploy autonomous AI agents that handle support, sales, and customer workflows 24/7.",
+      "Upload your FAQs and policies. VOID answers customer questions on your website, WhatsApp and Telegram.",
     images: [
       {
         url: "/og.png",
         width: 1200,
         height: 630,
-        alt: "VOID — The Silent AI Workforce",
+        alt: "VOID — An AI support agent that answers from your business docs",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "VOID — Hire an AI Workforce That Never Sleeps",
+    title: "VOID — An AI support agent that answers from your business docs",
     description:
-      "Deploy autonomous AI agents that handle support, sales, and customer workflows 24/7.",
+      "Upload your FAQs and policies. VOID answers customer questions on your website, WhatsApp and Telegram.",
     images: ["/og.png"],
   },
   robots: {

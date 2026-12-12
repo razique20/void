@@ -17,6 +17,7 @@ export const PUBLIC_EXACT_PATHS = [
   '/partners',
   '/changelog',
   '/pricing',
+  '/early-access',
 ];
 
 export const PUBLIC_PATH_PREFIXES = ['/sign-in', '/sign-up', '/share'];

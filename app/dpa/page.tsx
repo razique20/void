@@ -90,7 +90,7 @@ export default function DPAPage() {
       icon={<Lock className="w-5 h-5" />}
       title="Data Processing Agreement"
       effectiveDate="August 27, 2026"
-      description={'This Data Processing Agreement ("DPA") forms part of the agreement between VOID ("Processor") and the customer ("Controller") for the use of VOID\'s AI workforce platform.'}
+      description={'This Data Processing Agreement ("DPA") forms part of the agreement between VOID ("Processor") and the customer ("Controller") for the use of VOID\'s AI customer-support platform.'}
       sections={sections}
       version="Data Processing Agreement v1.0"
       accentColor="emerald"

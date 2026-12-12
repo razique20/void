@@ -10,7 +10,7 @@ const sections = [
   },
   {
     title: '2. Description of Service',
-    content: 'VOID provides an AI-powered workforce platform that enables businesses to deploy autonomous AI agents for customer support and sales, connect to messaging channels, capture leads, and generate invoices.'
+    content: 'VOID provides an AI customer-support platform that enables businesses to deploy AI agents that answer customer questions, connect to messaging channels, capture leads, and generate invoices.'
   },
   {
     title: '3. Account Registration',

@@ -17,13 +17,12 @@ const VALUES = [
   { icon: Zap, title: 'Speed First', desc: 'Every feature we build starts with one question: how do we make this faster? For our agents, our customers, and our platform.' },
   { icon: Shield, title: 'Privacy by Default', desc: 'Your data never trains our models. Every account gets its own isolated environment. Period.' },
   { icon: Users, title: 'Operator-Centric', desc: 'We build for the person running the support desk, not the engineer. No code required. Just describe the job.' },
-  { icon: Globe, title: 'Omnichannel', desc: 'Your customers are everywhere. Your agents should be too. WhatsApp, Telegram, web chat, email — one agent, all channels.' },
+  { icon: Globe, title: 'Omnichannel', desc: 'Your customers are everywhere. Your agents should be too. Your website, WhatsApp and Telegram — one agent, one set of docs.' },
 ];
 
 const MILESTONES = [
-  { date: '2026', title: 'VOID Founded', desc: 'Started with a simple idea: every business deserves an AI workforce, not just AI tools.' },
-  { date: '2026', title: 'Platform Launch', desc: 'Launched with WhatsApp, Telegram, and web chat support. First 100 agents deployed in the first month.' },
-  { date: '2026', title: 'Marketplace & Enterprise', desc: 'Opened the Agent Marketplace with 50+ pre-built templates. Achieved SOC 2 Type 2 certification.' },
+  { date: '2026', title: 'VOID Founded', desc: 'Started with a simple idea: small businesses should be able to answer customers from their own docs without hiring an engineer.' },
+  { date: '2026', title: 'Platform Launch', desc: 'Built web chat, WhatsApp and Telegram support. Now in early access.' },
 ];
 
 export default function AboutPage() {
@@ -40,12 +39,12 @@ export default function AboutPage() {
             <motion.div variants={fadeInUp} initial="hidden" animate="visible" className="max-w-3xl">
               <span className="text-xs font-bold text-emerald-400 uppercase tracking-widest mb-4 block">About VOID</span>
               <h1 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-[-0.03em] text-white mb-8 leading-[0.92]">
-                Hire an AI
+                Support answers from
                 <br />
-                <span className="bg-gradient-to-r from-emerald-400 via-emerald-300 to-cyan-400 bg-clip-text text-transparent">workforce.</span>
+                <span className="bg-gradient-to-r from-emerald-400 via-emerald-300 to-cyan-400 bg-clip-text text-transparent">your own docs.</span>
               </h1>
               <p className="text-white/50 text-lg md:text-xl leading-relaxed max-w-2xl">
-                VOID deploys autonomous AI agents that handle support, sales, and operations 24/7. We believe every business — from startups to enterprises — should have access to an AI workforce that never sleeps.
+                VOID is an AI support agent that answers customer questions from your business docs. We build it for small businesses that don&apos;t have an engineering team.
               </p>
             </motion.div>
           </div>
@@ -63,7 +62,7 @@ export default function AboutPage() {
                   <span className="text-emerald-600">for everyone.</span>
                 </h2>
                 <p className="text-zinc-500 text-lg leading-relaxed mb-6">
-                  Most businesses use AI as a feature. We let you deploy it as a full-time worker. Describe the job in plain English, connect your channels, and your agent goes live — handling conversations, capturing leads, and closing deals around the clock.
+                  Most support questions are already answered somewhere in your docs. VOID reads them and replies to customers for you. Describe your business, upload your files, and share your agent on your website, WhatsApp or Telegram.
                 </p>
                 <p className="text-zinc-500 text-lg leading-relaxed">
                   No engineers. No six-month rollout. No prompt engineering. Just a worker that never clocks out.
